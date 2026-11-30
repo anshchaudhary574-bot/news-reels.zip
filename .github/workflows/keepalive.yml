@@ -1,0 +1,22 @@
+name: Keep schedules alive
+
+# GitHub pauses scheduled workflows in repos with no activity for 60 days.
+# This re-enables them every week so the daily run never stops.
+on:
+  schedule:
+    - cron: "13 4 * * 1"     # Mondays
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in daily.yml slots.yml; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/enable" && echo "kept $wf on"
+          done

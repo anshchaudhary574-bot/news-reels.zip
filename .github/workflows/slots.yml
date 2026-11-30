@@ -1,0 +1,65 @@
+name: Posting slots (reminders / auto-post)
+
+on:
+  schedule:
+    # Times are UTC. Each runs ~8 minutes before the IST slot.
+    - cron: "22 2 * * *"     # 07:52 IST -> 08:00 roundup
+    - cron: "22 3 * * *"     # 08:52 IST -> 09:00 story #1
+    - cron: "52 6 * * *"     # 12:22 IST -> 12:30 story #2
+    - cron: "52 9 * * *"     # 15:22 IST -> 15:30 story #3
+    - cron: "52 12 * * *"    # 18:22 IST -> 18:30 story #4
+    - cron: "22 15 * * *"    # 20:52 IST -> 21:00 story #5
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Slot number to run now (0 = 8:00 roundup, 1 = 9:00, 2 = 12:30, 3 = 15:30, 4 = 18:30, 5 = 21:00)"
+        required: true
+        default: "0"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  slot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        account: [ai_tech]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install requests pyyaml
+
+      - name: Get today's list (and videos if auto-posting)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w daily.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$RUN_ID" ]; then
+            gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "manifest-${{ matrix.account }}" -D state || true
+            AUTO=$(python -c "import yaml;print(yaml.safe_load(open('config/${{ matrix.account }}.yaml')).get('auto_post', False))")
+            if [ "$AUTO" = "True" ]; then
+              gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "videos-${{ matrix.account }}" -D state/videos || true
+            fi
+          fi
+
+      - name: Remind or post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python -m newsreel slot --account ${{ matrix.account }} --slot "${{ inputs.slot }}"
+          else
+            python -m newsreel slot --account ${{ matrix.account }} --cron "${{ github.event.schedule }}"
+          fi
