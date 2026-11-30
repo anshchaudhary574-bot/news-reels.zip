@@ -1,0 +1,38 @@
+{
+  "_note": "Offline test scripts (look/voice check only). Not for posting.",
+  "story_outlets": [
+    ["Telecoms Tech News", "Medianama"],
+    ["DigiTimes", "Economic Times"],
+    ["DigiTimes", "Hans India"],
+    ["Outlook India", "Business Standard"],
+    ["Techloy", "Analytics India Mag"]
+  ],
+  "videos": [
+    {
+      "kind": "roundup", "index": 0, "title": "Aaj ki Top 5 Tech News",
+      "scenes": [
+        {"type": "hook", "voice": "आज की पाँच सबसे बड़ी टेक और एआई ख़बरें, सिर्फ़ एक मिनट में!", "caption": "Aaj ki 5 sabse badi Tech aur AI khabrein, sirf 1 minute mein!", "highlight": ["AI", "1 minute"], "icon": "spark", "stat": null},
+        {"type": "story", "headline": "TRAI ke naye AI rules", "voice": "पहली ख़बर। ट्राई ने टेलीकॉम कंपनियों को नेटवर्क सामान देने वाले वेंडर्स के लिए एआई डिस्क्लोज़र नियमों का ड्राफ्ट जारी किया है। इसमें एआई गवर्नेंस पॉलिसी और इंसिडेंट रिपोर्टिंग ज़रूरी होगी।", "caption": "TRAI ne telecom vendors ke liye AI disclosure rules ka draft jaari kiya.", "highlight": ["TRAI", "AI disclosure"], "icon": "law", "stat": null},
+        {"type": "story", "headline": "Tata Electronics mein bada nivesh", "voice": "दूसरी ख़बर। रिपोर्ट्स के मुताबिक, टाटा संस ने टाटा इलेक्ट्रॉनिक्स में ग्यारह सौ करोड़ रुपये डाले हैं। ये कंपनी चिप और आईफ़ोन बनाने के काम में तेज़ी से बढ़ रही है।", "caption": "Reports ke mutabik, Tata Sons ne Tata Electronics mein ₹1,100 crore daale.", "highlight": ["Tata Electronics", "₹1,100"], "icon": "chip", "stat": {"value": "₹1,100 Cr", "label": "rights issue"}},
+        {"type": "story", "headline": "Mivi ki nayi Hyderabad facility", "voice": "तीसरी ख़बर। भारतीय इलेक्ट्रॉनिक्स ब्रांड मिवी ने हैदराबाद में दो सौ करोड़ रुपये की रिसर्च और मैन्युफैक्चरिंग फ़ैसिलिटी शुरू की है।", "caption": "Mivi ne Hyderabad mein ₹200 crore ki R&D aur manufacturing facility shuru ki.", "highlight": ["Mivi", "₹200 crore"], "icon": "building", "stat": null},
+        {"type": "story", "headline": "Noida mein Applied AI Centre", "voice": "चौथी ख़बर। माइक्रोसॉफ़्ट, वन एम वन बी और मेटी स्टार्टअप हब ने नोएडा में ग्रीन स्किल्स और एप्लाइड एआई सेंटर शुरू किया है।", "caption": "Microsoft, 1M1B aur MeitY Startup Hub ne Noida mein Applied AI Centre khola.", "highlight": ["Noida", "Applied AI"], "icon": "users", "stat": null},
+        {"type": "story", "headline": "OpenAI ka India local inference", "voice": "पाँचवीं ख़बर। ओपनएआई ने भारत में अपने एपीआई के लिए लोकल इन्फ़रेंस शुरू किया है, यानी डेटा की प्रोसेसिंग अब भारत में ही हो सकेगी।", "caption": "OpenAI ne India mein APIs ke liye local inference launch kiya.", "highlight": ["OpenAI", "local inference"], "icon": "cloud", "stat": null},
+        {"type": "outro", "voice": "रोज़ की टेक अपडेट्स के लिए फ़ॉलो करें, और कमेंट में बताइए, आज की कौन सी ख़बर सबसे बड़ी लगी?", "caption": "Daily tech updates ke liye follow karo! Comment karo, kaunsi khabar sabse badi lagi?", "highlight": ["follow"], "icon": "bell", "stat": null}
+      ],
+      "ig_caption": "Aaj ki Top 5 Tech News 👇\n1. TRAI ke AI disclosure rules\n2. Tata Electronics mein ₹1,100 Cr\n3. Mivi ki Hyderabad facility\n4. Noida mein Applied AI Centre\n5. OpenAI ka India local inference\nKaunsi khabar sabse badi? Comment karo!",
+      "hashtags": ["#AINews", "#TechNews", "#TRAI", "#TataElectronics", "#OpenAI"]
+    },
+    {
+      "kind": "single", "index": 2, "title": "Tata Electronics mein ₹1,100 Cr",
+      "scenes": [
+        {"type": "hook", "voice": "टाटा ग्रुप अपने चिप और आईफ़ोन बिज़नेस पर बड़ा दांव लगा रहा है!", "caption": "Tata Group apne chip aur iPhone business par bada daav laga raha hai!", "highlight": ["chip", "iPhone"], "icon": "chip", "stat": null},
+        {"type": "point", "voice": "रिपोर्ट्स के मुताबिक, टाटा संस ने टाटा इलेक्ट्रॉनिक्स में ग्यारह सौ करोड़ रुपये डाले हैं।", "caption": "Reports ke mutabik, Tata Sons ne Tata Electronics mein ₹1,100 crore daale.", "highlight": ["₹1,100 crore"], "icon": "rupee", "stat": {"value": "₹1,100 Cr", "label": "naya capital"}},
+        {"type": "point", "voice": "ये पैसा राइट्स इश्यू के ज़रिए आया है, और ये जानकारी रेगुलेटरी फ़ाइलिंग्स से सामने आई है।", "caption": "Ye paisa rights issue ke zariye aaya, regulatory filings ke mutabik.", "highlight": ["rights issue"], "icon": "chart", "stat": null},
+        {"type": "why", "voice": "टाटा इलेक्ट्रॉनिक्स ग्रुप में तेज़ी से अहम बन रही है, और इससे भारत की चिप और इलेक्ट्रॉनिक्स मैन्युफैक्चरिंग को ताक़त मिल सकती है।", "caption": "Isse India ki chip aur electronics manufacturing ko taakat mil sakti hai.", "highlight": ["chip", "manufacturing"], "icon": "building", "stat": null},
+        {"type": "question", "voice": "आपको क्या लगता है, क्या भारत अगले कुछ सालों में चिप हब बन पाएगा? कमेंट में बताइए।", "caption": "Kya India agle kuch saalon mein chip hub ban paayega? Comment mein batao!", "highlight": ["chip hub"], "icon": "question", "stat": null}
+      ],
+      "ig_caption": "Tata Sons ne Tata Electronics mein ₹1,100 crore daale 🔌\nChip aur iPhone business par bada focus.\nSource: DigiTimes, Economic Times\nKya India chip hub banega? Comment karo!",
+      "hashtags": ["#Tata", "#TataElectronics", "#Semiconductor", "#MakeInIndia", "#TechNews"]
+    }
+  ]
+}

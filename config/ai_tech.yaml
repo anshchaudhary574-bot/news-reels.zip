@@ -1,0 +1,82 @@
+# ---------------------------------------------------------------
+# Account: AI & Tech (pilot account)
+# Edit this file to change niche, look, voice, schedule or posting.
+# ---------------------------------------------------------------
+id: ai_tech
+display_name: "AI & Tech"
+handle: "@your_ai_handle"          # change after the Instagram account is created
+tagline: "AI & TECH NEWS"
+niche_description: >
+  Artificial intelligence, AI models and startups, big tech companies,
+  smartphones and gadgets, software, chips/semiconductors, cybersecurity,
+  internet and telecom, space tech, and Indian tech/startup ecosystem.
+  Prefer stories that matter to Indian audiences.
+
+# ---- News sources ------------------------------------------------
+# Google News searches (used for trend scoring: how many outlets cover a story)
+google_news:
+  hl: en-IN
+  gl: IN
+  ceid: "IN:en"
+  queries:
+    - "artificial intelligence when:1d"
+    - "AI startup India when:1d"
+    - "OpenAI OR Google Gemini OR Anthropic OR Meta AI when:1d"
+    - "smartphone launch India when:1d"
+    - "semiconductor OR chip when:1d"
+    - "cybersecurity OR data breach when:1d"
+  topics:
+    - TECHNOLOGY        # Google News Technology section (India edition)
+
+# Direct publisher feeds (give real article links so facts can be read)
+feeds:
+  - https://techcrunch.com/feed/
+  - https://www.theverge.com/rss/index.xml
+  - https://feeds.arstechnica.com/arstechnica/technology-lab
+  - https://www.gadgets360.com/rss/news
+  - https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms
+  - https://www.livemint.com/rss/technology
+  - https://www.thehindu.com/sci-tech/technology/feeder/default.rss
+  - https://inc42.com/feed/
+  - https://yourstory.com/feed
+  - https://www.medianama.com/feed/
+  - https://analyticsindiamag.com/feed/
+  - https://indianexpress.com/section/technology/feed/
+
+min_outlets: 2          # skip stories covered by fewer distinct outlets
+lookback_hours: 30
+
+# ---- Look ----------------------------------------------------------
+theme:
+  bg_top: "#0B1026"
+  bg_bottom: "#121A3D"
+  primary: "#22D3EE"     # cyan
+  accent: "#FF9933"      # saffron
+  text: "#FFFFFF"
+  muted: "#9AA7C7"
+  card: "#1A2350"
+  grid: "#22D3EE"
+
+# ---- Voice ---------------------------------------------------------
+voice:
+  azure_voice: "hi-IN-MadhurNeural"   # realistic male Hindi voice
+  azure_rate: "+4%"                   # slightly brisk, reel pace
+  kokoro_voice: "hm_omega"            # backup voice
+  kokoro_speed: 1.05
+
+# ---- Posting schedule (IST) ---------------------------------------
+# slot -> which video. 0 = roundup, 1..5 = story rank
+schedule:
+  - {time: "08:00", video: 0}
+  - {time: "09:00", video: 1}
+  - {time: "12:30", video: 2}
+  - {time: "15:30", video: 3}
+  - {time: "18:30", video: 4}
+  - {time: "21:00", video: 5}
+
+# Phase 1: false -> videos arrive on Telegram, you post manually.
+# Phase 2: true  -> module posts to Instagram itself at the slot times.
+auto_post: false
+send_reminders: true
+
+base_hashtags: ["#AINews", "#TechNews", "#AIinHindi", "#TechHindi", "#IndiaTech"]

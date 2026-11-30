@@ -1,0 +1,8 @@
+pycairo>=1.25
+numpy>=1.26
+soundfile>=0.12
+feedparser>=6.0
+trafilatura>=1.8
+requests>=2.31
+pyyaml>=6.0
+kokoro-onnx>=0.4
