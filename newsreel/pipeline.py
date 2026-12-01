@@ -93,10 +93,11 @@ def run(account, fixture=None, send=True):
                                                 "error": str(e)})
         raise
 
-    base = cfg.get("base_hashtags", [])
+    # Instagram allows max 5 hashtags per Reel: 3 about the story + 2 fixed account tags
+    base = cfg.get("base_hashtags", [])[:2]
     for v in videos:
-        tags = list(dict.fromkeys((v.get("hashtags") or []) + base))
-        v["hashtags"] = tags[:14]
+        topic = [t for t in (v.get("hashtags") or []) if t.lower() not in {x.lower() for x in base}]
+        v["hashtags"] = list(dict.fromkeys(topic[:5 - len(base)] + base))[:5]
 
     # ---- 2. voice (sequential: network TTS)
     voice = Voice(cfg["voice"])
