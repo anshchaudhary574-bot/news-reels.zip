@@ -79,4 +79,5 @@ schedule:
 auto_post: false
 send_reminders: true
 
-base_hashtags: ["#AINews", "#TechNews", "#AIinHindi", "#TechHindi", "#IndiaTech"]
+# Instagram allows only 5 hashtags per Reel: 3 about the story + these first 2
+base_hashtags: ["#TechKhabar", "#TechNewsHindi"]
