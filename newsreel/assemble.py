@@ -49,6 +49,18 @@ def synth_video(video, voice):
     return clips
 
 
+_LATIN = re.compile(r"[^\x20-\x7E\u00C0-\u017F]")
+
+
+def _clean_outlets(outs):
+    out = []
+    for o in outs or []:
+        c = re.sub(r"\s{2,}", " ", _LATIN.sub("", str(o))).strip(" -|,")
+        if len(c) >= 2:
+            out.append(c)
+    return out
+
+
 def build_spec(video, clips, cfg, date_str, story_outlets):
     scenes, voice_at, t = [], [], LEAD
     transitions = []
@@ -67,7 +79,7 @@ def build_spec(video, clips, cfg, date_str, story_outlets):
             outs = story_outlets[story_no - 1]
         scenes.append({**sc, "start": start, "end": end, "story_no": story_no if sc["type"] == "story" else 0,
                        "chunks": chunk_caption(sc["caption"], v0, v0 + dur),
-                       "sources_text": ("Source: " + ", ".join(outs[:4])) if outs else ""})
+                       "sources_text": ("Source: " + ", ".join(_clean_outlets(outs)[:4])) if _clean_outlets(outs) else ""})
         voice_at.append((v0, clip))
         if i > 0:
             transitions.append(start)

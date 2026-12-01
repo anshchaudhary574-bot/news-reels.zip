@@ -463,6 +463,11 @@ class Reel:
 
 
 def render(spec, audio_wav, out_mp4, fps=FPS, preview_png=None):
+    import logging
+    import os
+    import time
+    rlog = logging.getLogger("newsreel")
+    name = os.path.basename(str(out_mp4))
     reel = Reel(spec)
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     cr = cairo.Context(surf)
@@ -470,12 +475,18 @@ def render(spec, audio_wav, out_mp4, fps=FPS, preview_png=None):
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
            "-i", str(audio_wav),
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+           "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
            "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
            "-movflags", "+faststart", "-shortest", str(out_mp4)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    rlog.info("Drawing %s: %d frames", name, n)
+    t_start = time.monotonic()
+    marks = {int(n * k / 4): k * 25 for k in (1, 2, 3)}
     try:
         for i in range(n):
+            if i in marks:
+                el = time.monotonic() - t_start
+                rlog.info("  %s %d%% (%.0f frames/s)", name, marks[i], i / max(el, 0.01))
             t = i / fps
             reel.frame(cr, t)
             surf.flush()

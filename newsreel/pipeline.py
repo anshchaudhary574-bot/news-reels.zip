@@ -27,14 +27,21 @@ def _label(v):
 
 
 def _render_job(args):
+    import faulthandler
+    import sys
     from .assemble import make_video
     from .util import setup_logging
     setup_logging()  # worker processes start fresh, so logging must be set up again
     video, clips, cfg, date_str, outlets, out_dir, name, seed = args
+    log.info("Worker started: %s", name)
+    # if this video makes no progress for 8 min, print exactly where the code is stuck
+    faulthandler.dump_traceback_later(480, repeat=True, file=sys.stderr)
     try:
         return make_video(video, clips, cfg, date_str, outlets, out_dir, name, seed=seed)
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-800:]}
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 # ====================================================================== morning run
@@ -84,6 +91,7 @@ def run(account, fixture=None, send=True):
                 raise RuntimeError(f"Only {len(stories)} multi-source stories found today (need 3+)")
             videos = writer.write_all(stories, cfg)
             outlets = [s["outlets"] for s in stories]
+            write_json(out_dir / "scripts.json", {"videos": videos, "story_outlets": outlets})
     except Exception as e:  # noqa: BLE001
         log.exception("Story/script step failed")
         msg = f"❌ <b>{esc(cfg['display_name'])}: no videos today</b>\n{esc(type(e).__name__)}: {esc(str(e)[:500])}"
