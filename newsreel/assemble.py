@@ -39,7 +39,11 @@ def chunk_caption(caption, t0, t1, max_words=5, max_chars=30):
 def synth_video(video, voice):
     """Synthesise every scene; if the engine changes midway, redo the whole video for one consistent voice."""
     engine_before = voice.engine.name
-    clips = [voice.say(sc["voice"]) for sc in video["scenes"]]
+    clips = []
+    for i, sc in enumerate(video["scenes"], 1):
+        log.info("  voice %s video %s scene %d/%d (%d words)", engine_before, video.get("index"), i,
+                 len(video["scenes"]), len(sc["voice"].split()))
+        clips.append(voice.say(sc["voice"]))
     if voice.engine.name != engine_before:
         clips = [voice.say(sc["voice"]) for sc in video["scenes"]]
     return clips

@@ -2,9 +2,11 @@
 import datetime as dt
 import json
 import os
+import gc
+import multiprocessing as mp
 import shutil
+import time
 import traceback
-from multiprocessing import Pool
 
 from .telegram import Telegram, caption_block, esc, safe_send
 from .util import ROOT, env, load_account, log, now_ist, read_json, today_ist, write_json
@@ -26,6 +28,8 @@ def _label(v):
 
 def _render_job(args):
     from .assemble import make_video
+    from .util import setup_logging
+    setup_logging()  # worker processes start fresh, so logging must be set up again
     video, clips, cfg, date_str, outlets, out_dir, name, seed = args
     try:
         return make_video(video, clips, cfg, date_str, outlets, out_dir, name, seed=seed)
@@ -39,6 +43,12 @@ def run(account, fixture=None, send=True):
     from .assemble import synth_video
     from .tts import Voice
     cfg = load_account(account)
+    started = time.monotonic()
+    budget = float(env("NEWSREEL_MAX_MINUTES", "95")) * 60   # stop waiting after this; send what is ready
+
+    def left():
+        return budget - (time.monotonic() - started)
+
     date = today_ist()
     date_str = now_ist().strftime("%-d %b %Y")
     out_dir = OUTPUT / account
@@ -90,27 +100,54 @@ def run(account, fixture=None, send=True):
 
     # ---- 2. voice (sequential: network TTS)
     voice = Voice(cfg["voice"])
+    log.info("Voice engine: %s", voice.engine.name)
     jobs, ok_videos = [], []
     for v in videos:
         if v.get("error"):
             errors.append(f"{_label(v)}: script failed — {v['error'][:150]}")
             continue
+        if left() < 15 * 60:   # keep at least 15 min for making the videos
+            errors.append(f"{_label(v)}: skipped — ran out of time before the voice step")
+            log.error("Out of time, skipping voice for %s", _label(v))
+            continue
+        t0 = time.monotonic()
         try:
             clips = synth_video(v, voice)
         except Exception as e:  # noqa: BLE001
             errors.append(f"{_label(v)}: voice failed — {str(e)[:150]}")
+            log.error("Voice failed for %s: %s", _label(v), e)
             continue
+        log.info("Voice done: %s — %d scenes, %.0fs audio, took %.0fs", _label(v), len(clips),
+                 sum(len(c) for c in clips) / 24000, time.monotonic() - t0)
         vo = outlets if v["kind"] == "roundup" else [outlets[v["index"] - 1]]
         name = f"{date}_{account}_{v['index']}_{'roundup' if v['kind'] == 'roundup' else 'story'}"
         jobs.append((v, clips, cfg, date_str, vo, str(out_dir), name, 7 + v["index"]))
         ok_videos.append(v)
     notes += voice.notes
     engine = voice.engine.name
+    # free the voice model before making videos (less memory, no voice threads left behind)
+    voice.engine = None
+    del voice
+    gc.collect()
 
     # ---- 3. render in parallel
+    # "spawn" starts each worker clean. The default "fork" copies the voice engine's threads
+    # into the workers, which can freeze them with no error message.
     procs = max(1, min(len(jobs), (os.cpu_count() or 2)))
-    with Pool(procs) as pool:
-        results = pool.map(_render_job, jobs)
+    log.info("Making %d videos with %d workers (%.0f min left)", len(jobs), procs, left() / 60)
+    results = []
+    pool = mp.get_context("spawn").Pool(procs)
+    try:
+        pending = [pool.apply_async(_render_job, (j,)) for j in jobs]
+        for j, p in zip(jobs, pending):
+            try:
+                results.append(p.get(timeout=max(1, left())))
+            except mp.TimeoutError:
+                results.append({"error": "not finished in time (video skipped)"})
+                log.error("Video %s not finished in time", j[6])
+    finally:
+        pool.terminate()
+        pool.join()
     for v, r in zip(ok_videos, results):
         if "error" in r:
             errors.append(f"{_label(v)}: render failed — {r['error'][:150]}")
