@@ -97,6 +97,16 @@ def whoosh(dur=0.45, seed=1):
     return out * env * 0.12
 
 
+def _box(x, k):
+    """Same result as np.convolve(x, np.ones(k) / k, mode="same"), but instant (running sum)."""
+    n = len(x)
+    c = np.concatenate([[0.0], np.cumsum(x, dtype="float64")])
+    m = np.arange(n) + (k - 1) // 2
+    hi = np.minimum(m + 1, n)
+    lo = np.clip(m - k + 1, 0, n)
+    return ((c[hi] - c[lo]) / k).astype("float32")
+
+
 def mix(voice_clips, total_dur, transitions, seed=7, style="tech"):
     """voice_clips: list of (start_sec, np.array@24k). Returns stereo float32 @48k."""
     n = int(total_dur * SR)
@@ -112,10 +122,10 @@ def mix(voice_clips, total_dur, transitions, seed=7, style="tech"):
     music = make_music(total_dur, seed=seed, style=style)[:n]
     # ducking envelope from voice activity
     win = int(0.05 * SR)
-    act = np.convolve(np.abs(voice), np.ones(win) / win, mode="same") > 0.02
+    act = _box(np.abs(voice), win) > 0.02
     duck = np.where(act, 0.32, 1.0).astype("float32")
     k = int(0.25 * SR)
-    duck = np.convolve(duck, np.ones(k) / k, mode="same").astype("float32")
+    duck = _box(duck, k)
     music *= duck * 0.9
 
     sfx = np.zeros(n, dtype="float32")
