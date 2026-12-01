@@ -102,8 +102,14 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ACCOUNT: ${{ matrix.account }}
+          STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          curl -s -o /dev/null "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=❌ ${{ matrix.account }}: the morning run did not finish (${{ job.status }}). Details: ${RUN_URL}"
+          python - <<'PY'
+          import os
+          from newsreel.telegram import Telegram
+          Telegram().text(f"❌ {os.environ['ACCOUNT']}: the morning run did not finish ({os.environ['STATUS']}).\n"
+                          f"Details: {os.environ['RUN_URL']}", html_mode=False)
+          print("Alert sent to Telegram")
+          PY
