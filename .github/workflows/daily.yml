@@ -21,7 +21,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +68,8 @@ jobs:
           AZURE_SPEECH_REGION: ${{ vars.AZURE_SPEECH_REGION }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NEWSREEL_MAX_MINUTES: "95"   # after this, send whatever videos are ready
+          PYTHONUNBUFFERED: "1"        # show log lines immediately
         run: |
           if [ "${{ inputs.test_mode }}" = "true" ]; then
             python -m newsreel run --account ${{ matrix.account }} --fixture tests/fixtures/sample_videos.json
@@ -92,3 +94,14 @@ jobs:
           path: output/${{ matrix.account }}/*.mp4
           retention-days: 2
           if-no-files-found: ignore
+
+      - name: Tell me on Telegram if the run failed or was stopped
+        if: failure() || cancelled()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -s -o /dev/null "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=❌ ${{ matrix.account }}: the morning run did not finish (${{ job.status }}). Details: ${RUN_URL}"
