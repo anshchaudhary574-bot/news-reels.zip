@@ -1,6 +1,7 @@
 """Telegram bot delivery: videos, ready-to-copy captions, reminders, daily report."""
 import html
 import os
+import re
 
 import requests
 
@@ -38,12 +39,22 @@ class Telegram:
         return None
 
     def text(self, text, html_mode=True):
+        """Send a (possibly long) message. Long text is split between lines, never inside a
+        link or tag. If Telegram rejects the HTML, the same part is sent again as plain text."""
         out = []
-        for i in range(0, len(text), 4000):
-            part = text[i:i + 4000]
-            kw = {"parse_mode": "HTML"} if html_mode else {}
-            out.append(self._call("sendMessage", chat_id=self.chat_id, text=part,
-                                  disable_web_page_preview="true", **kw))
+        for part in split_message(text):
+            if not html_mode:
+                out.append(self._call("sendMessage", chat_id=self.chat_id, text=part,
+                                      disable_web_page_preview="true"))
+                continue
+            try:
+                out.append(self._call("sendMessage", chat_id=self.chat_id, text=part,
+                                      disable_web_page_preview="true", parse_mode="HTML"))
+            except Exception as e:  # noqa: BLE001
+                log.warning("HTML message rejected (%s) — sending as plain text", e)
+                for plain in split_message(to_plain(part)):
+                    out.append(self._call("sendMessage", chat_id=self.chat_id, text=plain,
+                                          disable_web_page_preview="true"))
         return out
 
     def video(self, path, caption="", duration=None):
@@ -57,6 +68,36 @@ class Telegram:
 
     def video_by_id(self, file_id, caption=""):
         return self._call("sendVideo", chat_id=self.chat_id, video=file_id, caption=caption[:1024], parse_mode="HTML")
+
+
+LIMIT = 3800  # Telegram allows 4096 characters per message; keep a safety margin
+
+
+def split_message(text, limit=LIMIT):
+    """Split into parts of at most `limit` characters, cutting only between lines."""
+    parts, cur = [], ""
+    for line in str(text).split("\n"):
+        while len(line) > limit:            # a single huge line: cut it on its own
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(line[:limit])
+            line = line[limit:]
+        if cur and len(cur) + 1 + len(line) > limit:
+            parts.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur.strip():
+        parts.append(cur)
+    return parts or [""]
+
+
+def to_plain(s):
+    """HTML message -> readable plain text (links become 'name: url')."""
+    s = re.sub(r'<a href="([^"]*)">(.*?)</a>', r"\2: \1", s)
+    s = re.sub(r"</?(b|i|u|s|code|pre)>", "", s)
+    return html.unescape(s)
 
 
 def caption_block(v):
