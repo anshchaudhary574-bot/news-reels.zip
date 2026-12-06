@@ -37,6 +37,9 @@ jobs:
 
       - run: pip install requests pyyaml
 
+      - name: Video tool (used if Instagram needs a re-encoded copy)
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+
       - name: Get today's list (and videos if auto-posting)
         env:
           GH_TOKEN: ${{ github.token }}
