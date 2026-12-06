@@ -476,7 +476,7 @@ def render(spec, audio_wav, out_mp4, fps=FPS, preview_png=None):
            "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
            "-i", str(audio_wav),
            "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
-           "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+           "-profile:v", "high", "-g", "60", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
            "-movflags", "+faststart", "-shortest", str(out_mp4)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     rlog.info("Drawing %s: %d frames", name, n)

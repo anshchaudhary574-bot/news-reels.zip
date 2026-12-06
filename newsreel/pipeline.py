@@ -279,7 +279,10 @@ def slot(account, slot_no=None, cron=None):
         path = STATE / "videos" / v["file"]
         try:
             res = Instagram().post_reel(str(path), v["caption_text"])
-            tg.text(f"✅ Posted {label} ({sched['time']}): {esc(res.get('permalink') or res['media_id'])}")
+            if res.get("already_posted"):
+                tg.text(f"ℹ️ {label} ({sched['time']}) was already posted — skipped: {esc(res['permalink'])}")
+            else:
+                tg.text(f"✅ Posted {label} ({sched['time']}): {esc(res.get('permalink') or res['media_id'])}")
         except Exception as e:  # noqa: BLE001
             tg.text(f"❌ Auto-post failed for {label} ({sched['time']}): {esc(str(e)[:300])}\nPlease post manually:")
             _remind(tg, v, sched, label)
