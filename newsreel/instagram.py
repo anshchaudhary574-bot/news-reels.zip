@@ -15,6 +15,7 @@ import requests
 from .util import env, log
 
 GRAPH = "https://graph.facebook.com/{ver}"
+COVER_MS = 1500   # cover = the frame at 1.5 s (title fully shown); frame 0 is still blank
 RUPLOAD = "https://rupload.facebook.com/ig-api-upload/{ver}/{container}"
 
 
@@ -43,7 +44,7 @@ class Instagram:
     def _container(self, caption):
         r = requests.post(f"{self.base}/{self.uid}/media", timeout=60, data={
             "media_type": "REELS", "upload_type": "resumable", "caption": caption,
-            "share_to_feed": "true", "access_token": self.token})
+            "share_to_feed": "true", "thumb_offset": str(COVER_MS), "access_token": self.token})
         return self._check(r)["id"]
 
     def _upload(self, container, path, tries=3):
