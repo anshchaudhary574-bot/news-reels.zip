@@ -14,10 +14,12 @@ def _resample(a, sr_in, sr_out=SR):
 
 def _env(n, a=0.01, r=0.3):
     e = np.ones(n, dtype="float32")
-    na, nr = int(a * SR), int(r * SR)
+    # clip fades to the segment length: the last music bar can be shorter than the fade
+    na = min(int(a * SR), n)
+    nr = min(int(r * SR), n)
     if na:
         e[:na] = np.linspace(0, 1, na)
-    if nr and nr < n:
+    if nr:
         e[-nr:] *= np.linspace(1, 0, nr)
     return e
 
