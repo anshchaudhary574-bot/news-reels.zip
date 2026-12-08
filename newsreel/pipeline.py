@@ -101,6 +101,16 @@ def run(account, fixture=None, send=True):
                                                 "error": str(e)})
         raise
 
+    # slide photos (free-licence Wikipedia/Commons only); never stops the run
+    if cfg.get("photos") and not fixture:
+        try:
+            from . import photos
+            got, wanted = photos.attach(videos, out_dir / "photos")
+            notes.append(f"Slide photos: {got} of {wanted} slides (free-licence, Wikimedia Commons)")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Photo step failed: %s", e)
+            notes.append(f"Slide photos skipped: {str(e)[:100]}")
+
     # Instagram allows max 5 hashtags per Reel: 3 about the story + 2 fixed account tags
     base = cfg.get("base_hashtags", [])[:2]
     for v in videos:
@@ -194,6 +204,7 @@ def run(account, fixture=None, send=True):
     new_hist = (history + [s["headline"] for s in stories])[-40:]
     manifest = {
         "date": date, "account": account, "engine": engine, "history": new_hist,
+        "test": bool(fixture),   # test-mode runs are never used for posting or story history
         "videos": [{k: v.get(k) for k in ("index", "kind", "title", "headline", "ig_caption", "hashtags",
                                           "flags", "duration", "telegram_file_id")}
                    | {"file": os.path.basename(v["file"]), "caption_text": caption_block(v),
@@ -223,7 +234,7 @@ def build_report(cfg, date_str, stories, made, errors, notes, engine, news_info)
                 lines.append(f"   🔗 <a href=\"{esc(x['url'])}\">{esc(x['source'] or 'link')}</a>")
     flagged = [v for v in made if v.get("flags")]
     if flagged:
-        lines += ["", "⚠️ <b>Numbers to double-check before posting</b> (not found in source text):"]
+        lines += ["", "⚠️ <b>Check before posting</b> (numbers not found in the source, or neutrality issues) — these are NOT auto-posted:"]
         for v in flagged:
             for f in v["flags"][:4]:
                 lines.append(f"• {_label(v)}: {esc(f)}")
@@ -270,25 +281,43 @@ def slot(account, slot_no=None, cron=None):
         return
     v = next((x for x in man["videos"] if x["index"] == sched["video"]), None)
     if not v:
-        tg.text(f"⚠️ {sched['time']} slot: video #{sched['video']} was not made today.")
+        tg.text(f"⚠️ {esc(cfg['display_name'])} {sched['time']} slot: video #{sched['video']} was not made today.")
         return
 
-    label = "Roundup" if v["kind"] == "roundup" else f"Story #{v['index']}"
+    label = esc(f"{cfg['display_name']} · " + ("Roundup" if v["kind"] == "roundup" else f"Story #{v['index']}"))
     if cfg.get("auto_post") and not v.get("flags"):
         from .instagram import Instagram
         path = STATE / "videos" / v["file"]
+        msgs, ig_failed = [], False
         try:
-            res = Instagram().post_reel(str(path), v["caption_text"])
+            ig = Instagram(cfg.get("ig_user_id_secret", "IG_USER_ID"), ai_label=bool(cfg.get("ai_label")))
+            res = ig.post_reel(str(path), v["caption_text"])
             if res.get("already_posted"):
-                tg.text(f"ℹ️ {label} ({sched['time']}) was already posted — skipped: {esc(res['permalink'])}")
+                msgs.append(f"ℹ️ {label} ({sched['time']}) was already on Instagram — skipped: {esc(res['permalink'])}")
             else:
-                tg.text(f"✅ Posted {label} ({sched['time']}): {esc(res.get('permalink') or res['media_id'])}")
+                msgs.append(f"✅ Posted {label} ({sched['time']}) on Instagram: {esc(res.get('permalink') or res['media_id'])}")
         except Exception as e:  # noqa: BLE001
-            tg.text(f"❌ Auto-post failed for {label} ({sched['time']}): {esc(str(e)[:300])}\nPlease post manually:")
+            ig_failed = True
+            msgs.append(f"❌ Instagram auto-post failed for {label} ({sched['time']}): {esc(str(e)[:300])}")
+        if cfg.get("fb_page_id"):
+            try:
+                from .facebook import FacebookPage
+                fb = FacebookPage(cfg["fb_page_id"], ai_label=bool(cfg.get("ai_label")))
+                res = fb.post_reel(str(path), v["caption_text"])
+                if res.get("already_posted"):
+                    msgs.append(f"ℹ️ Already on Facebook — skipped: {esc(res['permalink'])}")
+                else:
+                    msgs.append(f"✅ Posted on Facebook: {esc(res['permalink'])}")
+            except Exception as e:  # noqa: BLE001
+                msgs.append(f"❌ Facebook post failed: {esc(str(e)[:300])}")
+        tg.text("\n".join(msgs))
+        if ig_failed:
+            tg.text("Please post manually:")
             _remind(tg, v, sched, label)
         return
     if cfg.get("auto_post") and v.get("flags"):
-        tg.text(f"⚠️ {label} was NOT auto-posted: some numbers need checking. Please review and post manually.")
+        tg.text(f"⚠️ {label} was NOT auto-posted — it needs checking:\n" +
+                "\n".join(f"• {esc(f)}" for f in v["flags"][:4]) + "\nPlease review and post manually.")
     if cfg.get("send_reminders", True) or cfg.get("auto_post"):
         _remind(tg, v, sched, label)
 

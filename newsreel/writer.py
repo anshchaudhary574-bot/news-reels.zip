@@ -1,4 +1,5 @@
 """Write the 6 reel scripts (1 roundup + 5 single-story) with Gemini."""
+import json
 import re
 import time
 
@@ -55,7 +56,7 @@ ROUNDUP_PROMPT = """You write a 60-75 second Hindi Instagram reel that covers to
 stories for the account "{account}" ({niche}).
 
 Structure (scenes in this order):
-1. hook  - 1 sentence: "aaj ki 5 badi tech/AI khabrein" style opener with energy.
+1. hook  - 1 sentence: "{hook}" style opener with energy.
 2. story - exactly 5 scenes, one per story in the given order, about 25-30 Hindi words each:
    what happened + the one most important fact. Each story scene also has "headline":
    Hinglish, max 6 words.
@@ -65,7 +66,7 @@ Total voice length 160-190 Hindi words.
 {rules}
 
 Also write:
-- "title": on-screen title in Hinglish, max 6 words (e.g. "Aaj ki Top 5 Tech News").
+- "title": on-screen title in Hinglish, max 6 words (e.g. "{title_example}").
 - "ig_caption": Hinglish caption listing the 5 stories as numbered one-liners + comment CTA. No hashtags inside.
 - "hashtags": 8-12 relevant hashtags (with #).
 
@@ -78,8 +79,22 @@ Return JSON:
 "ig_caption": str, "hashtags": [str]}}"""
 
 
-def _rules():
-    return RULES.format(icons=", ".join(ICON_NAMES))
+PHOTO_RULE = """- "photo" (every scene): the exact English Wikipedia article title of the ONE real person,
+  place, building, product or institution this scene is about, e.g. {examples}. Only someone/
+  something NAMED in the source for this story. Prefer a PERSON (CEO, founder, minister) or a
+  physical thing (product, building, city) - for a company use its named CEO/founder or its
+  headquarters article instead of the company article (company articles show only a logo).
+  Never a political party, logo, symbol, event, or a person not named in the source.
+  If unsure, use null (the slide then shows an icon)."""
+
+
+def _rules(cfg=None):
+    rules = RULES.format(icons=", ".join(ICON_NAMES))
+    if (cfg or {}).get("photos"):
+        ex = (cfg or {}).get("photo_examples") or ['"Sundar Pichai"', '"Googleplex"', '"iPhone 16"']
+        rules += PHOTO_RULE.format(examples=", ".join(ex)) + "\n"
+    extra = ((cfg or {}).get("writer_rules") or "").strip()
+    return rules + ("\n" + extra + "\n" if extra else "")
 
 
 _SCREEN_OK = re.compile(r"[^\x20-\x7E\u00C0-\u017F\u20B9\u2013\u2014\u2018\u2019\u201C\u201D\u2022]")
@@ -102,8 +117,10 @@ def _clean_video(v, kind):
         if stat:
             stat = {"value": screen(str(stat["value"])), "label": screen(str(stat.get("label") or ""))}
         hl = [h for h in (s.get("highlight") or []) if isinstance(h, str) and h.lower() in cap.lower()][:3]
+        photo = s.get("photo") if isinstance(s.get("photo"), str) else ""
         scenes.append({"type": s.get("type", "point"), "voice": voice, "caption": cap, "highlight": hl,
-                       "icon": icon, "stat": stat, "headline": screen(s.get("headline"))})
+                       "icon": icon, "stat": stat, "headline": screen(s.get("headline")),
+                       "photo": photo.strip()[:80] if photo and photo.lower() != "null" else ""})
     if len(scenes) < 3:
         raise ValueError(f"{kind} script too short ({len(scenes)} scenes)")
     tags = [t if t.startswith("#") else "#" + t for t in (v.get("hashtags") or []) if t]
@@ -119,7 +136,7 @@ def _story_block(s):
 
 def write_single(story, cfg):
     prompt = SINGLE_PROMPT.format(account=cfg["display_name"], niche=cfg["niche_description"].strip(),
-                                  rules=_rules(), headline=story["headline"],
+                                  rules=_rules(cfg), headline=story["headline"],
                                   outlets=", ".join(story["outlets"][:8]),
                                   source_text=story["source_text"][:9000] or "(not available - use headlines only)",
                                   headlines_text=story["headlines_text"])
@@ -129,7 +146,9 @@ def write_single(story, cfg):
 def write_roundup(stories, cfg):
     blocks = "\n\n".join(f"STORY {i + 1}\n{_story_block(s)}" for i, s in enumerate(stories))
     prompt = ROUNDUP_PROMPT.format(account=cfg["display_name"], niche=cfg["niche_description"].strip(),
-                                   rules=_rules(), stories=blocks)
+                                   rules=_rules(cfg), stories=blocks,
+                                   hook=cfg.get("roundup_hook", "aaj ki 5 badi tech/AI khabrein"),
+                                   title_example=cfg.get("roundup_title_example", "Aaj ki Top 5 Tech News"))
     v = _clean_video(gemini.generate_json(prompt, temperature=0.6), "roundup")
     return v
 
@@ -161,13 +180,58 @@ def check_numbers(video, source_text):
     return flags
 
 
+REVIEW_PROMPT = """You are a strict, politically neutral news standards editor in India.
+Check this Instagram reel script against the source material and the rules.
+
+Flag ONLY real problems:
+- a claim/allegation/criticism stated as fact or not attributed to who said it
+- opinion, judgement words, mocking, or a one-sided framing for or against any party/leader
+- predictions about elections, opinion/exit poll numbers
+- religion/caste/community framing that the source does not require
+- a fact, name or number not supported by the source
+- a viewer question that invites a party fight ("kaun sahi hai", "kise vote denge")
+Wording that is neutral and attributed is fine. Do not flag style or grammar.
+
+RULES THE WRITER HAD TO FOLLOW
+{rules}
+
+SCRIPT
+{script}
+
+SOURCE MATERIAL
+{source}
+
+Return JSON: {{"ok": true|false, "issues": [short English description, max 3]}}"""
+
+
+def review_neutrality(video, source_text, cfg):
+    """Second AI pass for sensitive accounts. Returns a list of flags (empty = fine).
+    If the check itself fails, that is a flag too, so the video is not auto-posted."""
+    script = {"title": video.get("title"), "ig_caption": video.get("ig_caption"),
+              "scenes": [{"type": sc["type"], "voice": sc["voice"], "caption": sc["caption"]}
+                         for sc in video["scenes"]]}
+    try:
+        res = gemini.generate_json(REVIEW_PROMPT.format(
+            rules=(cfg.get("writer_rules") or "").strip(),
+            script=json.dumps(script, ensure_ascii=False, indent=1),
+            source=source_text[:9000]), temperature=0)
+    except Exception as e:  # noqa: BLE001
+        log.error("Neutrality check failed: %s", e)
+        return ["Neutrality check could not run - review manually"]
+    if res.get("ok") is True and not res.get("issues"):
+        return []
+    issues = [str(i)[:160] for i in (res.get("issues") or [])][:3] or ["marked not neutral"]
+    return [f"Neutrality: {i}" for i in issues]
+
+
 def write_all(stories, cfg):
     """Returns list of 6 video dicts: index 0 roundup, 1..5 singles."""
     videos = []
     all_src = "\n".join(s["source_text"] + "\n" + s["headlines_text"] for s in stories)
     rv = write_roundup(stories, cfg)
     rv.update(kind="roundup", index=0, story_ranks=[s["rank"] for s in stories],
-              flags=check_numbers(rv, all_src),
+              flags=check_numbers(rv, all_src) + (review_neutrality(rv, all_src, cfg)
+                                                   if cfg.get("neutrality_check") else []),
               sources=[{"headline": s["headline"], "outlets": s["outlets"],
                         "links": [x["url"] for x in s["sources"][:3]]} for s in stories])
     videos.append(rv)
@@ -179,8 +243,10 @@ def write_all(stories, cfg):
             log.error("Script for story %s failed: %s", s["rank"], e)
             videos.append({"kind": "single", "index": s["rank"], "error": str(e), "headline": s["headline"]})
             continue
+        src = s["source_text"] + "\n" + s["headlines_text"]
         v.update(kind="single", index=s["rank"], headline=s["headline"],
-                 flags=check_numbers(v, s["source_text"] + "\n" + s["headlines_text"]),
+                 flags=check_numbers(v, src) + (review_neutrality(v, src, cfg)
+                                                if cfg.get("neutrality_check") else []),
                  sources=[{"headline": s["headline"], "outlets": s["outlets"],
                            "links": [x["url"] for x in s["sources"][:3]]}])
         videos.append(v)

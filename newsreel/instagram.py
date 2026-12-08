@@ -1,6 +1,7 @@
 """Phase 2: official Instagram Graph API posting (Reels). OFF until auto_post: true.
 
-Needs (GitHub Secrets): IG_USER_ID, IG_ACCESS_TOKEN. Optional: GRAPH_API_VERSION.
+Needs (GitHub Secrets): IG_ACCESS_TOKEN + the account's user-ID secret (IG_USER_ID, or the name
+set as ig_user_id_secret in the account config, e.g. IG_USER_ID_POLITICS). Optional: GRAPH_API_VERSION.
 Flow: create REELS container (resumable) -> upload local file (retried) -> wait until FINISHED -> publish.
 If Meta refuses the file, an Instagram-spec copy is made and uploaded once more into a new container.
 """
@@ -20,8 +21,9 @@ RUPLOAD = "https://rupload.facebook.com/ig-api-upload/{ver}/{container}"
 
 
 class Instagram:
-    def __init__(self):
-        self.uid = env("IG_USER_ID", required=True)
+    def __init__(self, uid_secret="IG_USER_ID", ai_label=False):
+        self.uid = env(uid_secret, required=True)
+        self.ai_label = ai_label
         self.token = env("IG_ACCESS_TOKEN", required=True)
         self.ver = env("GRAPH_API_VERSION", "v23.0")
         self.base = GRAPH.format(ver=self.ver)
@@ -42,9 +44,16 @@ class Instagram:
 
     # ---- one attempt = new container -> upload bytes (retried) -> wait -> publish
     def _container(self, caption):
-        r = requests.post(f"{self.base}/{self.uid}/media", timeout=60, data={
-            "media_type": "REELS", "upload_type": "resumable", "caption": caption,
-            "share_to_feed": "true", "thumb_offset": str(COVER_MS), "access_token": self.token})
+        data = {"media_type": "REELS", "upload_type": "resumable", "caption": caption,
+                "share_to_feed": "true", "thumb_offset": str(COVER_MS), "access_token": self.token}
+        if self.ai_label:
+            data["is_ai_generated"] = "true"   # Instagram's "AI info" label
+        r = requests.post(f"{self.base}/{self.uid}/media", timeout=60, data=data)
+        if self.ai_label and r.status_code != 200 and "is_ai_generated" in r.text:
+            # this API version does not know the label yet: post without it rather than fail
+            log.warning("AI label not accepted by the API (%s) - posting without it", r.text[:200])
+            data.pop("is_ai_generated")
+            r = requests.post(f"{self.base}/{self.uid}/media", timeout=60, data=data)
         return self._check(r)["id"]
 
     def _upload(self, container, path, tries=3):

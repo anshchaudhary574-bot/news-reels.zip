@@ -98,6 +98,8 @@ class Reel:
         rng = np.random.default_rng(42)
         self.parts = [(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(1.5, 4.5), rng.uniform(12, 40),
                        rng.uniform(0, 6.28)) for _ in range(46)]
+        self._photos = {}
+        self._photo_on = False
 
     def _make_bg(self):
         surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -141,6 +143,46 @@ class Reel:
             cr.set_source_rgba(*self.c["primary"], a)
             cr.arc(x + 10 * math.sin(t * 0.5 + ph), yy, r, 0, 2 * math.pi)
             cr.fill()
+
+    # ---------------- full-screen slide photo (politics): photo -> dark overlay -> credit
+    def _photo(self, path):
+        if path not in self._photos:
+            try:
+                self._photos[path] = cairo.ImageSurface.create_from_png(path)
+            except Exception:  # noqa: BLE001
+                self._photos[path] = None
+        return self._photos[path]
+
+    def photo_layer(self, cr, t, sc):
+        img = self._photo(sc["photo_path"]) if sc.get("photo_path") else None
+        self._photo_on = img is not None
+        if not img:
+            return
+        local = t - sc["start"]
+        a = ease_out(local / 0.45) * max(0.0, min(1.0, (sc["end"] - t) / 0.22))
+        if a <= 0.01:
+            return
+        z = 1.0 + 0.06 * min(1.0, local / max(1.0, sc["end"] - sc["start"]))   # slow zoom
+        cr.save()
+        cr.translate(W / 2, H / 2); cr.scale(z, z); cr.translate(-W / 2, -H / 2)
+        cr.set_source_surface(img, 0, 0)
+        cr.paint_with_alpha(a)
+        cr.restore()
+        g = cairo.LinearGradient(0, 0, 0, H)
+        for pos, key, al in ((0, "bg_top", 0.78), (0.17, "bg_top", 0.40), (0.34, "bg_top", 0.28),
+                             (0.48, "bg_bottom", 0.62), (0.66, "bg_bottom", 0.86), (1, "bg_bottom", 0.94)):
+            g.add_color_stop_rgba(pos, *self.c[key], al)
+        cr.set_source(g)
+        cr.paint_with_alpha(a)
+        credit = sc.get("photo_credit") or ""
+        if credit:
+            size = 21
+            font(cr, F_SEMI, size)
+            while size > 15 and text_w(cr, credit) > W - 2 * SAFE_L:
+                size -= 1
+                font(cr, F_SEMI, size)
+            cr.set_source_rgba(*self.c["text"], 0.7 * a)
+            cr.move_to(SAFE_L, PROG_Y + 46); cr.show_text(credit)
 
     # ---------------- header + progress
     def header(self, cr, t):
@@ -228,6 +270,8 @@ class Reel:
             x += pw + 18
 
     def icon_disc(self, cr, name, cx, cy, r, a, t, color=None):
+        if self._photo_on:          # the photo replaces the icon on this slide
+            return
         k = ease_back(a)
         if k < 0.02:
             return
@@ -455,6 +499,7 @@ class Reel:
                 sc = x
                 break
         self.background(cr, t)
+        self.photo_layer(cr, t, sc)
         self.header(cr, t)
         self.progress(cr, t, sc)
         self.scene(cr, t, sc)

@@ -7,9 +7,9 @@ import soundfile as sf
 from . import audio, render
 from .util import log
 
-LEAD = 0.35      # silence before first line
-GAP = 0.30       # pause between scenes
-TAIL = 1.2       # ending hold
+LEAD = 0.20      # silence before first line
+GAP = 0.18       # pause between scenes (snappier reel pace)
+TAIL = 0.9       # ending hold
 
 
 def chunk_caption(caption, t0, t1, max_words=5, max_chars=30):
