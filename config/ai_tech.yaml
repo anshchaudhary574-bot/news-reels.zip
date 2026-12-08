@@ -60,9 +60,9 @@ theme:
 # ---- Voice ---------------------------------------------------------
 voice:
   azure_voice: "hi-IN-MadhurNeural"   # realistic male Hindi voice
-  azure_rate: "+4%"                   # slightly brisk, reel pace
+  azure_rate: "+15%"                  # fast reel pace (was +4%)
   kokoro_voice: "hm_omega"            # backup voice
-  kokoro_speed: 1.05
+  kokoro_speed: 1.15
 
 # ---- Posting schedule (IST) ---------------------------------------
 # slot -> which video. 0 = roundup, 1..5 = story rank
@@ -77,6 +77,10 @@ schedule:
 # Phase 1: false -> videos arrive on Telegram, you post manually.
 # Phase 2: true  -> module posts to Instagram itself at the slot times.
 auto_post: true
+
+# Full-screen free-licence photo (Wikipedia/Commons) behind each slide; icon when none
+photos: true
+photo_examples: ['"Sundar Pichai"', '"Sam Altman"', '"Jensen Huang"', '"Googleplex"', '"iPhone 16"', '"Bengaluru"']
 send_reminders: true
 
 # Instagram allows only 5 hashtags per Reel: 3 about the story + these first 2
